@@ -54,8 +54,8 @@ Both are useful, and they answer different questions:
 
 ## Limits
 
-- `max_tokens` defaults to 256 and is capped at 2048 in the tool layer, because billing is per
-  generated token and an agent will pass whatever number it saw in a schema.
+- `max_tokens` defaults to 256 and is capped at 2048 in the tool layer, because every token is
+  billed and an agent will pass whatever number it saw in a schema.
 - `get_price` does not send the key: the price route is public and cacheable, and sending a
   credential to a public route buys nothing.
 - The server keeps no state and touches no money path.

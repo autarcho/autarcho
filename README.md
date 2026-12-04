@@ -1,7 +1,7 @@
 # Autarcho API
 
-OpenAI-compatible inference on a decentralised network of independent operators. You pay per
-generated token, in USDC on Solana. There is no subscription and no sign-up form.
+OpenAI-compatible inference on a decentralised network of independent operators. You pay for the
+tokens a request uses, in USDC on Solana. There is no subscription and no sign-up form.
 
 - Base URL: `https://api.autarcho.com/v1`
 - Live state: <https://api.autarcho.com/observe>
@@ -46,7 +46,7 @@ curl -s https://api.autarcho.com/v1/chat/completions \
   -H "Authorization: Bearer $KEY" \
   -H 'Content-Type: application/json' \
   -d '{
-    "model": "lfm25-350m",
+    "model": "phi-4-mini-instruct",
     "messages": [{"role": "user", "content": "Reply with the single word: ready"}],
     "max_tokens": 16
   }'
@@ -84,22 +84,26 @@ same model next month: an alias is a convenience and its owner can point it else
 
 ## Pricing
 
-The price is set per model by the operator who registered it, and it can change. It is shown before
-you send:
+The price is set per model by the operator who registered it, and it can change. It is shown
+before you send:
 
 ```sh
 curl "https://api.autarcho.com/model/<model-hash>/price?for_client=true"
 ```
 
-Billing is on generated tokens only. Input tokens are not charged, so a long document with a short
-answer costs the answer. The deployment's default price is 1 micro-USDC per token, which is one US
-dollar per million generated tokens; the endpoint above is the authority for a given model, not this
-sentence.
+Two rates are billed: generated tokens at the model's output rate, and decoded prompt tokens at
+its input rate. When a model sets no input rate, the prompt is billed at a quarter of the output
+rate. A resent conversation is cheaper, not free: the cached prefix is not decoded, so it is not
+billed, and `usage.prompt_tokens` reports only the part that was.
+
+`usage.cost_micro_usdc` is the amount actually charged for a request. The deployment has a
+default price, but it is not a promise about a particular model: read the rate the model
+publishes.
 
 Operators keep 80% of each job; the remaining 20% is the protocol fee.
 
-Every request may carry `max_price_per_token_micro_usdc`. A request whose price exceeds that ceiling
-is refused with `402` before any credit is reserved.
+Every request may carry `max_price_per_token_micro_usdc`. A request whose price exceeds that
+ceiling is refused with `402` before any credit is reserved.
 
 ## What this is not
 
@@ -112,10 +116,13 @@ is refused with `402` before any credit is reserved.
 
 ## Limits
 
-- Chat completions only: text in, text out. No images, audio or file input.
+- A model reads what it declares. Text, images, audio and video are supported where the model
+  says so, and `input_modalities` on the model is the list your client should read. A kind the
+  model cannot read is refused by name, not ignored.
 - `stop`, `seed`, `logprobs` and `n > 1` are refused with an error that names the parameter rather
   than being silently ignored.
-- `usage.prompt_tokens` is always `0`, because the prompt is not billed.
+- `usage.prompt_tokens` is the decoded prompt count. `usage.prompt_tokens_measured` says whether
+  it was measured; a worker that predates input billing reports `false` and `0`.
 - Streaming, tool calls, JSON mode and JSON Schema output all work. A streamed tool call arrives
   complete at the end of the stream, because a name and its arguments cannot be split before both
   exist.
@@ -130,6 +137,13 @@ to the wrong address, or sent as SOL instead of USDC, is not recoverable by the 
 
 `POST /v1/batches` takes a list of chat requests and returns them later as JSON Lines. Useful for
 work that does not need an answer immediately. See `https://autarcho.com/docs/batches/`.
+
+## Embeddings
+
+`POST /v1/embeddings` takes a string or up to 64 strings and returns vectors. The model must
+declare the embed task; a chat model answers `400 model_not_embedding`. An embedding is one flat
+fee per request whatever its length, so read `usage.cost_micro_usdc`. `usage.prompt_tokens` is `0`
+because this surface does not tokenise the input.
 
 ## Examples
 

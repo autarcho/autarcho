@@ -13,7 +13,7 @@ software that runs the network is proprietary and is not in this repository.
 | Base URL | `https://api.autarcho.com/v1` |
 | Auth | `Authorization: Bearer ak_<64 hex>` |
 | Model id | the hash from `GET /v1/models`, or an alias for it |
-| Billing | per generated token; the prompt is free |
+| Billing | per generated token, and per decoded prompt token at the model's input rate |
 | Price in force | `GET /model/{hash}/price?for_client=true` |
 | Balance | `GET /credits` (authenticated with the key) |
 
